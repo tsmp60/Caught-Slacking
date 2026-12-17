@@ -1,0 +1,14 @@
+# Competition data and private local caches: never commit these.
+data/*
+!data/.gitkeep
+cache/
+artifacts/
+artifacts_tcn/
+*.mp4
+*.webm
+*.mkv
+*.part
+__pycache__/
+.venv/
+venv/
+*.pyc

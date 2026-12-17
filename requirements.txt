@@ -1,0 +1,6 @@
+numpy>=1.26
+requests>=2.31
+opencv-python-headless>=4.9
+lightgbm>=4.3
+scikit-learn>=1.4
+imageio-ffmpeg>=0.5.1
