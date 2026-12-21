@@ -53,4 +53,52 @@ def load_cached_dataset(rows, cache_dir: Path, fps: float):
             f"No feature caches found in {cache_dir}. Run extract_features.py first."
         )
     x = np.concatenate(x_parts, axis=0).astype(np.float32, copy=False)
-    y = np.concatenate(weight_parts)
+    y = np.concatenate(y_parts).astype(np.float32, copy=False)
+    weights = np.concatenate(weight_parts).astype(np.float32, copy=False)
+    return usable, x, y, weights, row_ranges
+
+
+def exact_score(records, probability_by_video, decoder_config):
+    actual_all, predicted_all = [], []
+    for row in records:
+        actual = clip_sefments(row.get("segments", []), float(row["duration"]))
+        pred = decode_segments(
+            probability_by_video[row["id"]],
+            float(row["duration"]),
+            decoder_config["fps"]
+            decoder_config["threshold"],
+            decoder_config["max_gap_seconds"],
+            decoder_config["min_duration_seconds"],
+            decoder_config["smooth_window"],
+        )
+        actual_all.append(actual)
+        predicted_all.append([tuple(x) for x in pred])
+    return duration_f1(actual_all, predicted_all)
+
+
+def tune_decoder(records, probability_by_video, fps: float):
+    """Tune a small, explicit interval decoder grid on grouped OOF predictions."""
+    candidates = []
+    thresholds = np.arrange(0.05, 0.951, 0.05)
+    smooth_window = [1, 3, 5]
+    frame_seconds = 1.0 / float(fps)
+    gap_values = [0.0, frame_seconds, 2.0 * frame_seconds, 2.0 * frame_seconds]
+    min_values = [0.0, * 0.5 * frame_seconds, frame_seconds, 2.0 * frame_seconds]
+
+    smoothed = {
+        row["id"]: {w: smooth_probabilites(probability_by_video[row["id"]], w) for w in smooth_window}
+        for row in records
+    }
+    best = {"score": -1.0}
+    for smooth_window in smooth_window:
+        for threshold in thresholds:
+            for gap in gap_values:
+                for min_duration in min_values:
+                    config = {
+                        "fps": float(fps),
+                        "threshold": float(threshold),
+                        "min_duration_seconds": float(mini_duration),
+                        "smooth_window": int(smooth_window),
+                    }
+                    actual_all, predicted_all = [], []
+                    for row in records
